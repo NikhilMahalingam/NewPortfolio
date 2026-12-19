@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { motion, useScroll, useSpring } from "framer-motion";
 import "./thermal-portfolio.css";
 
 const contact = {
@@ -12,7 +12,6 @@ const contact = {
 const education = [
   {
     school: "Columbia University",
-    logo: "/logos/columbia.png",
     logo: "/logos/columbia.png",
     degree: "M.S. Computer Engineering",
     meta: "Graduate Student",
@@ -74,7 +73,8 @@ const experiences = [
   },
 ];
 
-/*
+const Blog = lazy(() => import("./Blog"));
+
 const projects = [
   {
     number: "01",
@@ -82,7 +82,6 @@ const projects = [
     label: "RESEARCH",
     description: "A differentiable surrogate for fluid flow around DLD post arrays, trained through physical residuals rather than labeled CFD data.",
     tech: "PyTorch · Navier–Stokes · Scientific Computing",
-    href: "#",
   },
   {
     number: "02",
@@ -90,7 +89,6 @@ const projects = [
     label: "ALGORITHMS",
     description: "A tournament pairing and optimization system built around graph algorithms, shortest paths, and constrained matching.",
     tech: "Python · Graphs · Optimization",
-    href: "#",
   },
   {
     number: "03",
@@ -98,10 +96,8 @@ const projects = [
     label: "COMPUTER VISION",
     description: "A multitask perception pipeline for segmentation, object detection, and risk classification on railway imagery.",
     tech: "PyTorch · DeepLabV3 · MySQL",
-    href: "#",
   },
 ];
-*/
 
 const skills = {
   Languages: ["Python", "Java", "JavaScript", "TypeScript", "SQL", "Verilog", "MATLAB"],
@@ -188,24 +184,8 @@ function WordReveal({ text }) {
   ));
 }
 
-function IntroCurtain() {
-  const reduceMotion = useReducedMotion();
-  if (reduceMotion) return null;
-  return (
-    <motion.div
-      className="intro-curtain"
-      initial={{ scaleY: 1 }}
-      animate={{ scaleY: 0 }}
-      transition={{ duration: 0.9, delay: 0.18, ease: [0.76, 0, 0.24, 1] }}
-      aria-hidden="true"
-    >
-      <motion.span initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.25, delay: 0.35 }}>NM / 26</motion.span>
-    </motion.div>
-  );
-}
-
-function ThermalText({ as: Tag = "span", children, className = "" }) {
-  return <Tag className={className}>{children}</Tag>;
+function ThermalText({ children }) {
+  return <span>{children}</span>;
 }
 
 function ThermalLogo({ src, alt, className = "" }) {
@@ -233,6 +213,8 @@ function AppNav() {
         <a href="#life"><ThermalText>Life</ThermalText></a>
         <a href="#experience"><ThermalText>Experience</ThermalText></a>
         <a href="#education"><ThermalText>Education</ThermalText></a>
+        <a href="#research">Research / Projects</a>
+        <a href="#blog">Blog</a>
         <a href="#about"><ThermalText>About</ThermalText></a>
       </div>
       <a className="contact-chip" href={`mailto:${contact.email}`}><ThermalText>Contact ↗</ThermalText></a>
@@ -242,12 +224,12 @@ function AppNav() {
 
 function Hero() {
   return (
-    <header className="hero" id="top">
+    <header className="hero">
       <div className="hero-copy">
         <motion.p className="eyebrow" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <ThermalText>ENGINEER · RESEARCHER · CLIMBER · FENCER · ALWAYS LEARNING</ThermalText>
         </motion.p>
-        <h1 className="hero-title" aria-label="I turn complex systems into clear, useful technology.">
+        <h1 className="hero-title" aria-label="Hey! I'm Nikhil Mahalingam.">
           <WordReveal text="Hey! I'm" />{` `}
           <em><WordReveal text="Nikhil Mahalingam." /></em>{` `}
         </h1>
@@ -262,7 +244,7 @@ function Hero() {
 
       <motion.div className="portrait-stage" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }}>
         <div className="portrait-frame thermal-reveal" onPointerMove={setHeatPosition}>
-          <img src="/portrait-sketch.png" alt="Hand-drawn portrait of Nikhil Mahalingam" />
+          <img src="/portrait-sketch.webp" fetchPriority="high" alt="Hand-drawn portrait of Nikhil Mahalingam" />
           <span className="portrait-thermal" aria-hidden="true" />
           <span className="portrait-thermal-contours" aria-hidden="true" />
           <span className="portrait-thermal-noise" aria-hidden="true" />
@@ -279,178 +261,105 @@ function Hero() {
   );
 }
 
-function ExperienceItem({ item, index }) {
+function RecordRow({ item }) {
   return (
-    <motion.article className="experience-item" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ delay: index * 0.04 }}>
-      <div className="experience-year"><ThermalText>{item.year}</ThermalText></div>
-      <ThermalLogo src={item.logo} alt={`${item.organization} logo`} />
-      <div className="experience-main">
-        <h3><ThermalText>{item.role}</ThermalText></h3>
-        <h4><ThermalText>{item.organization}</ThermalText></h4>
-        <p>{item.detail}</p>
-        <div className="tag-row">{item.tags.map((tag) => <ThermalText key={tag}>{tag}</ThermalText>)}</div>
-      </div>
-    </motion.article>
+    <details className="record">
+      <summary>
+        <ThermalLogo src={item.logo} alt="" />
+        <span><strong>{item.organization || item.school}</strong>{item.role || item.degree}</span>
+        <time>{item.year || item.timeframe}</time>
+      </summary>
+      <p>{item.detail || item.details}</p>
+      <small>{item.tags?.join(" · ") || item.meta + " · " + item.location}</small>
+    </details>
   );
 }
 
-function EducationCard({ item, index }) {
-  return (
-    <motion.article className="education-card" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ delay: index * 0.08 }}>
-      <ThermalLogo src={item.logo} alt={`${item.school} logo`} className="education-logo" />
-      <div>
-        <span className="education-time"><ThermalText>{item.timeframe}</ThermalText></span>
-        <h3><ThermalText>{item.school}</ThermalText></h3>
-        <h4><ThermalText>{item.degree}</ThermalText></h4>
-        <p>{item.meta} · {item.location}</p>
-        <p className="education-detail">{item.details}</p>
-      </div>
-    </motion.article>
-  );
+function Life() {
+  const [start, setStart] = useState(0);
+  const move = step => setStart(i => (i + step + lifeMoments.length) % lifeMoments.length);
+  return <section id="life">
+    <div className="gallery-head">
+      <h2>A slice of <em>my life.</em></h2>
+      <button aria-label="Previous photo" onClick={() => move(-1)}>←</button>
+      <button aria-label="Next photo" onClick={() => move(1)}>→</button>
+    </div>
+    <div className="strip" aria-live="polite">
+      {[0,1,2].map(offset => {
+        const m = lifeMoments[(start + offset) % lifeMoments.length];
+        return <figure key={m.id}>
+          <img loading="lazy" src={m.src} alt={m.alt} style={{objectPosition:m.position}} />
+          <figcaption><b>{m.id} / {m.category}</b>{m.caption}</figcaption>
+        </figure>;
+      })}
+    </div>
+  </section>;
+}
+
+function Research() {
+  return <section className="reading">
+    <span className="kicker">Selected work / 01–03</span>
+    <h1>Research <em>& projects.</em></h1>
+    {projects.map(project => <article key={project.number}>
+      <span className="kicker">{project.number} / {project.label}</span>
+      <h2>{project.title}</h2>
+      <p>{project.description}</p>
+      <small>{project.tech}</small>
+    </article>)}
+  </section>;
 }
 
 export default function Portfolio() {
-  const [activeLifeCard, setActiveLifeCard] = useState(null);
-  const skillEntries = useMemo(() => Object.entries(skills), []);
+  const [route, setRoute] = useState(location.hash);
+  useEffect(() => {
+    const change = () => setRoute(location.hash);
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  useEffect(() => {
+    const section = document.getElementById(route.slice(1));
+    if (section) section.scrollIntoView();
+    else window.scrollTo({top:0, behavior:"instant"});
+  }, [route]);
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 130, damping: 24, mass: 0.22 });
 
   return (
-    <div className="portfolio-shell">
-      <IntroCurtain />
+    <div id="top" className="portfolio-shell">
+
       <motion.div className="scroll-progress" style={{ scaleX: progress }} aria-hidden="true" />
       <div className="paper-grain" aria-hidden="true" />
       <AppNav />
       <main>
-        <Hero />
-
-        <section className="manifesto" aria-label="Design statement">
-          <span><ThermalText>01 / SYSTEMS</ThermalText></span>
-          <p>Strong engineering is invisible structure. Clear interfaces. Reliable foundations. Thoughtful decisions under the surface.</p>
-          <span><ThermalText>02 / CURIOSITY</ThermalText></span>
-        </section>
-
-        {/*
-          Projects section intentionally saved for later use.
-          Restore this block when display-ready projects are available.
-
-          <section className="section" id="work">
-            <div className="section-heading">
+        {route === "#research" ? <Research /> : route.split("/")[0] === "#blog" ?
+          <Suspense fallback={<p className="reading">Loading…</p>}><Blog route={route} /></Suspense> :
+          <>
+            <Hero />
+            <div className="spread">
+              <section id="experience">
+                <span className="kicker">01 / Field notes</span>
+                <h2>Experience</h2>
+                {experiences.map(item => <RecordRow key={item.organization + item.year} item={item} />)}
+              </section>
               <div>
-                <span className="kicker">SELECTED WORK</span>
-                <h2>Things I’ve made, tested, and obsessed over.</h2>
+                <section id="education">
+                  <span className="kicker">02 / Studies</span>
+                  <h2>Education</h2>
+                  {education.map(item => <RecordRow key={item.school} item={item} />)}
+                </section>
+                <Life />
               </div>
-              <Scribble />
             </div>
-            <div className="project-grid">
-              {projects.map((project, index) => (
-                <ProjectCard project={project} index={index} key={project.title} />
-              ))}
-            </div>
-          </section>
-        */}
-
-        <section className="section experience-section" id="experience">
-          <div className="experience-aside">
-            <span className="kicker"><ThermalText>FIELD NOTES</ThermalText></span>
-            <h2>Experience across research, product, and everything in between.</h2>
-            <p>From shipping fan-facing experiences at MLB to training physics-informed neural networks, I love work that connects theory to the real world.</p>
-          </div>
-          <div className="experience-list">
-            {experiences.map((item, index) => <ExperienceItem item={item} index={index} key={`${item.organization}-${item.year}`} />)}
-          </div>
-        </section>
-
-        <section className="section education-section" id="education">
-          <div className="section-heading">
-            <div>
-              <span className="kicker"><ThermalText>EDUCATION</ThermalText></span>
-              <h2>Built on engineering, mathematics, and curiosity.</h2>
-            </div>
-            <Scribble />
-          </div>
-          <div className="education-grid">
-            {education.map((item, index) => <EducationCard item={item} index={index} key={item.school} />)}
-          </div>
-        </section>
-
-        <section className="section about-section" id="about">
-          <div className="about-poster">
-            <div className="poster-copy">
-              <span className="kicker"><ThermalText>ABOUT</ThermalText></span>
-              <h2>Precise by training.<br /><em>Playful by default.</em></h2>
-              <p>I’m an engineer and researcher interested in machine learning, systems, algorithms, and mathematical structure. Outside the terminal, you can usually find me fencing, climbing, folding origami, or finding another problem to overthink.</p>
-            </div>
-            <div className="poster-mark">NM</div>
-          </div>
-          <div className="skills-panel">
-            {skillEntries.map(([category, items]) => (
-              <div className="skill-group" key={category}>
-                <h3><ThermalText>{category}</ThermalText></h3>
-                <div>{items.map((item) => <ThermalText key={item}>{item}</ThermalText>)}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="life-editorial-section" id="life">
-          <div className="life-editorial-inner">
-            <header className="life-editorial-heading">
+            <section id="about" className="spread">
               <div>
-                <span className="life-editorial-kicker">VOL. 01 / BEYOND ENGINEERING</span>
-                <h2 className="life-editorial-title">A slice of <em>my life.</em></h2>
+                <span className="kicker">03 / About</span>
+                <h2>Precise by training.<br /><em>Playful by default.</em></h2>
+                <p>I’m an engineer and researcher interested in machine learning, systems, algorithms, and mathematical structure. Outside the terminal, you can usually find me fencing, climbing, folding origami, or finding another problem to overthink.</p>
               </div>
-              <div className="life-editorial-intro">
-                <span>FIELD NOTES / ISSUE 04</span>
-                <p>Away from the screen, I spend my time fencing, climbing, exploring new places, and making memories with the people around me.</p>
-              </div>
-            </header>
-
-            <div className="life-editorial-rule">
-              <span>SELECTED MOMENTS</span>
-              <span>2021 — PRESENT</span>
-            </div>
-
-            <div className="life-editorial-grid">
-              {lifeMoments.map((moment, index) => (
-                <motion.article
-                  className={`life-editorial-card${activeLifeCard === moment.id ? " is-active" : ""}`}
-                  key={moment.id}
-                  onMouseEnter={() => setActiveLifeCard(moment.id)}
-                  onFocus={() => setActiveLifeCard(moment.id)}
-                  tabIndex={0}
-                  style={{ zIndex: activeLifeCard === moment.id ? 50 : undefined }}
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.55, delay: index * 0.045 }}
-                >
-                  <div className="life-editorial-photo">
-                    <img
-                      src={moment.src}
-                      alt={moment.alt}
-                      loading="lazy"
-                      style={{ objectPosition: moment.position }}
-                    />
-                    <span className="life-editorial-index">{moment.id}</span>
-                    <span className="life-editorial-category">{moment.category}</span>
-                  </div>
-                  <div className="life-editorial-copy">
-                    <h3>{moment.title}</h3>
-                    <p>{moment.caption}</p>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-
-            <div className="life-editorial-signoff" aria-hidden="true">
-              <span>OUTSIDE THE RÉSUMÉ</span>
-              <span className="life-editorial-signoff-mark">✳</span>
-              <span>FIELD NOTES / VOL. 01</span>
-            </div>
-          </div>
-        </section>
-
+              <div>{Object.entries(skills).map(([name, list]) =>
+                <p key={name}><strong>{name}</strong>{list.join(" · ")}</p>)}</div>
+            </section>
+          </>}
         <section className="contact-section">
           <span className="kicker"><ThermalText>LET’S BUILD SOMETHING</ThermalText></span>
           <h2>Have a difficult problem<br />worth obsessing over?</h2>
