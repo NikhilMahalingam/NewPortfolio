@@ -1,3 +1,4 @@
+import { api, useBlogAuth } from "./blogAuth";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import "./thermal-portfolio.css";
@@ -16,7 +17,7 @@ const education = [
     degree: "M.S. Computer Engineering",
     meta: "Graduate Student",
     location: "New York, NY",
-    timeframe: "Starting Fall 2026",
+    timeframe: "Current student",
     details: "Graduate study focused on computer engineering, systems, and applied machine learning.",
   },
   {
@@ -77,33 +78,27 @@ const Blog = lazy(() => import("./Blog"));
 
 const projects = [
   {
-    number: "01",
+    category: "research",
     title: "PINN Microfluidics",
     label: "RESEARCH",
     description: "A differentiable surrogate for fluid flow around DLD post arrays, trained through physical residuals rather than labeled CFD data.",
     tech: "PyTorch · Navier–Stokes · Scientific Computing",
   },
   {
-    number: "02",
+    category: "projects",
     title: "Fencing Match Engine",
     label: "ALGORITHMS",
     description: "A tournament pairing and optimization system built around graph algorithms, shortest paths, and constrained matching.",
     tech: "Python · Graphs · Optimization",
   },
   {
-    number: "03",
+    category: "research",
     title: "Rail Safety Vision",
     label: "COMPUTER VISION",
     description: "A multitask perception pipeline for segmentation, object detection, and risk classification on railway imagery.",
     tech: "PyTorch · DeepLabV3 · MySQL",
   },
 ];
-
-const skills = {
-  Languages: ["Python", "Java", "JavaScript", "TypeScript", "SQL", "Verilog", "MATLAB"],
-  Systems: ["React", "Node.js", "Express", "PostgreSQL", "Docker", "GCP", "AWS"],
-  Intelligence: ["PyTorch", "TensorFlow", "Computer Vision", "PINNs", "AI Agents"],
-};
 
 const lifeMoments = [
   {
@@ -210,12 +205,9 @@ function AppNav() {
     <nav className="topbar" aria-label="Primary navigation">
       <a className="signature" href="#top" aria-label="Home"><ThermalText>NM.</ThermalText></a>
       <div className="nav-links">
-        <a href="#life"><ThermalText>Life</ThermalText></a>
-        <a href="#experience"><ThermalText>Experience</ThermalText></a>
-        <a href="#education"><ThermalText>Education</ThermalText></a>
-        <a href="#research">Research / Projects</a>
+        <a href="#research">Research</a>
+        <a href="#projects">Projects</a>
         <a href="#blog">Blog</a>
-        <a href="#about"><ThermalText>About</ThermalText></a>
       </div>
       <a className="contact-chip" href={`mailto:${contact.email}`}><ThermalText>Contact ↗</ThermalText></a>
     </nav>
@@ -233,13 +225,10 @@ function Hero() {
           <WordReveal text="Hey! I'm" />{` `}
           <em><WordReveal text="Nikhil Mahalingam." /></em>{` `}
         </h1>
-        <motion.p className="hero-intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.18 }}>
-          Software, research, and a little bit of adventure.
-        </motion.p>
-        <motion.div className="hero-actions" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-          <a className="thermal-button" href="#life"><span>See a slice of my life</span></a>
-          {/* <a className="text-link" href="/resume.pdf" target="_blank" rel="noreferrer"><ThermalText>Resume ↗</ThermalText></a> */}
-        </motion.div>
+        <section id="about" aria-label="About">
+          <span className="kicker">01 / Field notes</span>
+          <p className="hero-intro">I’m an engineer and researcher interested in machine learning, systems, algorithms, and mathematical structure. Outside the terminal, you can usually find me fencing, climbing, folding origami, or finding another problem to overthink.</p>
+        </section>
       </div>
 
       <motion.div className="portrait-stage" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }}>
@@ -251,7 +240,7 @@ function Hero() {
           <span className="portrait-thermal-rim" aria-hidden="true" />
         </div>
         <div className="portrait-note note-one">hover to reveal heat</div>
-        <div className="portrait-note note-two">NYC · 2026</div>
+        <div className="portrait-note note-two">NYC · 2027</div>
         <Scribble className="portrait-scribble" />
         <motion.div className="scroll-cue" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.25 }}>
           <span>SCROLL</span><i />
@@ -279,6 +268,7 @@ function Life() {
   const [start, setStart] = useState(0);
   const move = step => setStart(i => (i + step + lifeMoments.length) % lifeMoments.length);
   return <section id="life">
+    <span className="kicker">04 / Off the clock</span>
     <div className="gallery-head">
       <h2>A slice of <em>my life.</em></h2>
       <button aria-label="Previous photo" onClick={() => move(-1)}>←</button>
@@ -296,12 +286,13 @@ function Life() {
   </section>;
 }
 
-function Research() {
+function Work({ category }) {
+  const items = projects.filter(item => item.category === category);
   return <section className="reading">
-    <span className="kicker">Selected work / 01–03</span>
-    <h1>Research <em>& projects.</em></h1>
-    {projects.map(project => <article key={project.number}>
-      <span className="kicker">{project.number} / {project.label}</span>
+    <span className="kicker">Selected work</span>
+    <h1>{category === "research" ? "Research" : "Projects"}</h1>
+    {items.map((project,index) => <article key={project.title}>
+      <span className="kicker">{String(index+1).padStart(2,"0")} / {project.label}</span>
       <h2>{project.title}</h2>
       <p>{project.description}</p>
       <small>{project.tech}</small>
@@ -321,6 +312,7 @@ export default function Portfolio() {
     if (section) section.scrollIntoView();
     else window.scrollTo({top:0, behavior:"instant"});
   }, [route]);
+  const {auth,logout,expire} = useBlogAuth();
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 130, damping: 24, mass: 0.22 });
 
@@ -331,34 +323,25 @@ export default function Portfolio() {
       <div className="paper-grain" aria-hidden="true" />
       <AppNav />
       <main>
-        {route === "#research" ? <Research /> : route.split("/")[0] === "#blog" ?
-          <Suspense fallback={<p className="reading">Loading…</p>}><Blog route={route} /></Suspense> :
+        {["#research","#projects"].includes(route) ? <Work category={route.slice(1)} /> : route.split("/")[0] === "#blog" ?
+          <Suspense fallback={<p className="reading">Loading…</p>}><Blog route={route} auth={auth} onExpire={expire} /></Suspense> :
           <>
             <Hero />
             <div className="spread">
               <section id="experience">
-                <span className="kicker">01 / Field notes</span>
+                <span className="kicker">02 / Work history</span>
                 <h2>Experience</h2>
                 {experiences.map(item => <RecordRow key={item.organization + item.year} item={item} />)}
               </section>
               <div>
                 <section id="education">
-                  <span className="kicker">02 / Studies</span>
+                  <span className="kicker">03 / Studies</span>
                   <h2>Education</h2>
                   {education.map(item => <RecordRow key={item.school} item={item} />)}
                 </section>
                 <Life />
               </div>
             </div>
-            <section id="about" className="spread">
-              <div>
-                <span className="kicker">03 / About</span>
-                <h2>Precise by training.<br /><em>Playful by default.</em></h2>
-                <p>I’m an engineer and researcher interested in machine learning, systems, algorithms, and mathematical structure. Outside the terminal, you can usually find me fencing, climbing, folding origami, or finding another problem to overthink.</p>
-              </div>
-              <div>{Object.entries(skills).map(([name, list]) =>
-                <p key={name}><strong>{name}</strong>{list.join(" · ")}</p>)}</div>
-            </section>
           </>}
         <section className="contact-section">
           <span className="kicker"><ThermalText>LET’S BUILD SOMETHING</ThermalText></span>
@@ -370,7 +353,14 @@ export default function Portfolio() {
           </div>
         </section>
       </main>
-      <footer className="site-footer"><span>© {new Date().getFullYear()} Nikhil Mahalingam</span><span>Drawn in ink · revealed in heat</span></footer>
+      <footer className="site-footer"><span>© {new Date().getFullYear()} Nikhil Mahalingam</span>
+        {auth==="guest" && <a href={api+"login"}>Sign in with GitHub ↗</a>}
+        {(auth==="owner" || auth==="logout-error") && <div>
+          {auth==="owner" && route!=="#blog/write" && <a href="#blog/write">Draft studio ↗</a>}
+          {auth==="logout-error" && "Could not confirm logout. "}
+          <button onClick={logout}>Sign out</button>
+        </div>}
+        <span>Drawn in ink · revealed in heat</span></footer>
     </div>
   );
 }

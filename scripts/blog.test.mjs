@@ -45,7 +45,7 @@ test("OAuth, owner-only publication and logout",async t=>{
   assert.doesNotMatch(session,/mock-secret/);
   const cookie=session.split(";")[0];
   assert.equal((await (await call("session",cookie)).json()).owner,true);
-  const data={text:"# Test 🌊\n\n$x$"};
+  const data={date:"2026-10-03",author:"Nikhil",coauthors:["Sam","Lee"],text:"# Test 🌊\n\n$x$"};
   assert.equal((await call("posts","",data)).status,401);
   assert.equal((await call("posts",cookie+"bad",data)).status,401);
   assert.equal((await call("posts",cookie,data,"https://example.net")).status,403);
@@ -54,9 +54,13 @@ test("OAuth, owner-only publication and logout",async t=>{
   assert.equal((await call("posts",cookie,data)).status,401);
   assert.equal(write,undefined);
   id=66707412;
+  assert.equal((await call("posts",cookie,{...data,date:"2026-02-31"})).status,400);
+  assert.equal((await call("posts",cookie,{...data,coauthors:[{}]})).status,400);
+  id=66707412;
   assert.equal((await call("posts",cookie,data)).status,201);
   assert.equal(write.branch,"main");
-  assert.equal(JSON.parse(Buffer.from(write.content,"base64")).text,data.text);
+  const post=JSON.parse(Buffer.from(write.content,"base64"));
+  assert.deepEqual(post,{id:post.id,...data});
   assert.match((await call("logout",cookie,{})).headers.get("set-cookie"),/Max-Age=0/);
   assert.equal((await http(url+"/.env")).status,404);
 });

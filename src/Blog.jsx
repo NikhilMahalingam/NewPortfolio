@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { request } from "./blogAuth";
 import Markdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -6,14 +7,6 @@ import "katex/dist/katex.min.css";
 
 const posts = Object.values(import.meta.glob("./posts/*.json", { eager:true, import:"default" }))
   .sort((a,b) => b.id.localeCompare(a.id));
-const api = "/api/blog?action=";
-function request(action, data) {
-  return fetch(api + action, {
-    credentials:"include", cache:"no-store", redirect:"error",
-    signal:AbortSignal.timeout(15000),
-    ...(data && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)}),
-  });
-}
 const sample = String.raw`# How heat smooths a wave
 
 The heat equation describes how a temperature profile changes over time. In one dimension, with diffusivity $1$, it takes the form
@@ -27,6 +20,22 @@ Start with a sine wave. Drag the time slider and watch what happens to its peaks
 :::heat
 
 The shape stays the same, but the amplitude drops. For this initial condition the solution is $u(x,t)=e^{-t}\sin(x)$.`;
+
+const entries = [...posts, {id:"demo",text:sample}].map((post,index)=>({
+  ...post, number:String(index+1).padStart(2,"0"),
+}));
+
+function Byline({post}) {
+  const date = post.date || (post.id && post.id!=="demo" ? post.id.slice(0,10) : "");
+  const names = [post.author,...(post.coauthors || [])].filter(Boolean);
+  return <div className="post-meta">
+    <span className="kicker">{post.number} / {post.id==="demo" ? "Interactive demo" : "Blog"}</span>
+    {date && <time dateTime={date}>{new Date(date+"T00:00:00Z").toLocaleDateString("en-US",{
+      month:"short",day:"numeric",year:"numeric",timeZone:"UTC"
+    })}</time>}
+    {names.length>0 && <span>By {new Intl.ListFormat("en").format(names)}</span>}
+  </div>;
+}
 
 function Plot({ type }) {
   const gradient = useId();
@@ -68,6 +77,15 @@ function Editor({onExpire}) {
   const [published,setPublished] = useState("");
   const [draft,setDraft] = useState(() => localStorage.getItem("nm-draft") ?? sample);
   const [message,setMessage] = useState("");
+  const [fields,setFields] = useState(()=>JSON.parse(localStorage.getItem("nm-meta") || "null") ??
+    {date:"",author:"Nikhil Mahalingam",coauthors:""});
+  const metadata = {date:fields.date,author:fields.author.trim(),
+    coauthors:fields.coauthors.split(",").map(name=>name.trim()).filter(Boolean)};
+  function changeField(event) {
+    const next = {...fields,[event.target.name]:event.target.value};
+    setFields(next);
+    localStorage.setItem("nm-meta",JSON.stringify(next));
+  }
   const input = useRef(null);
   function insert(type) {
     const field = input.current;
@@ -87,13 +105,14 @@ function Editor({onExpire}) {
     setBusy(true);
     setMessage("");
     try {
-      const response = await request("posts",{text:draft});
+      const response = await request("posts",{text:draft,...metadata});
       if (response.status===401) return onExpire();
       if (response.status===409) return setMessage("Check GitHub for an existing post or a conflicting change.");
       if (response.status!==201) throw new Error();
       const {id} = await response.json();
       setPublished(id);
       localStorage.removeItem("nm-draft");
+      localStorage.removeItem("nm-meta");
     } catch {
       setMessage("Publication could not be confirmed. Check the repository before retrying. Your draft is still here.");
     } finally { setBusy(false); }
@@ -107,6 +126,11 @@ function Editor({onExpire}) {
     <div className="studio-grid"><div>
     <h2>Draft a post</h2>
     <p>Saved in this browser. Start with # Title. Use $…$ for inline math and $$ on separate lines for equations. Only Nikhil can publish through GitHub.</p>
+    <fieldset disabled={busy} className="post-fields">
+      <label>Date<input type="date" name="date" value={fields.date} onChange={changeField}/></label>
+      <label>Author<input name="author" maxLength={100} value={fields.author} onChange={changeField}/></label>
+      <label>Co-authors (optional)<input name="coauthors" maxLength={500} placeholder="Separate names with commas" value={fields.coauthors} onChange={changeField}/></label>
+    </fieldset>
     <button disabled={busy} onClick={()=>insert("heat")}>+ Heat decay</button>{" "}
     <button disabled={busy} onClick={()=>insert("wave")}>+ Wave</button>
     <textarea disabled={busy} ref={input} aria-label="Markdown draft" rows="14" value={draft} onChange={e=>update(e.target.value)}/>
@@ -114,68 +138,27 @@ function Editor({onExpire}) {
       {busy ? "Publishing…" : "Publish post ↗"}
     </button>
     <p role="status">{draft.length>60000 ? "Limit 60,000 characters." : message}</p>
-    </div><article><span className="kicker">Live preview</span><Body text={draft}/></article></div>
+    </div><article><span className="kicker">Live preview</span><Byline post={{...metadata,number:"01"}}/><Body text={draft}/></article></div>
   </>;
 }
 
-export default function Blog({route}) {
+export default function Blog({route,auth,onExpire}) {
   const slug = route.split("/")[1];
-  const [auth,setAuth] = useState("checking");
-  useEffect(() => {
-    if (import.meta.env.VITE_STATIC_PAGES==="true") return;
-    let active = true;
-    let latest = 0;
-    async function check() {
-      const version = ++latest;
-      let next = "offline";
-      try {
-        const res = await request("session");
-        if (res.ok) next = (await res.json()).owner===true ? "owner" : "guest";
-      } catch { /* Leave the public blog readable during an outage. */ }
-      if (active && latest===version) setAuth(next);
-    }
-    check();
-    const timer = setInterval(check,60000);
-    window.addEventListener("focus",check);
-    return () => {
-      active = false;
-      clearInterval(timer);
-      window.removeEventListener("focus",check);
-    };
-  },[slug]);
-  async function logout() {
-    setAuth("checking");
-    try {
-      if (!(await request("logout",{})).ok) throw new Error();
-      setAuth("guest");
-      location.hash = "blog";
-    } catch { setAuth("logout-error"); }
-  }
-  const owner = auth==="owner";
-  const controls = import.meta.env.VITE_STATIC_PAGES==="true" ? null : owner || auth==="logout-error" ? <>
-    {owner && !slug && <a href="#blog/write">Draft studio ↗</a>}{" "}
-    {auth==="logout-error" && "Could not confirm logout. "}
-    <button onClick={logout}>Sign out</button>
-  </> : auth==="guest" ? <a href={api+"login"}>Sign in with GitHub ↗</a> :
-    <span>{auth==="checking" ? "Checking sign-in…" : "Sign-in unavailable"}</span>;
-  const post = posts.find(p=>p.id===slug);
+  const post = entries.find(p=>p.id===slug);
   return <section className={slug==="write" ? "reading studio" : "reading"}>
     {slug ? <><a className="kicker" href="#blog">← Blog</a>
-      {slug==="write" || slug==="denied" ? controls===null ? <p>Post unavailable.</p> : <>
-        <p>{slug==="denied" && "Owner authorization required. "}{controls}</p>
-        {slug==="write" && owner && <Editor onExpire={()=>setAuth("guest")} />}
-      </> : slug==="demo" ? <><p className="kicker">Interactive demo</p><Body text={sample}/></> :
-        post ? <Body text={post.text}/> : <p>Post unavailable.</p>}</> :
+      {slug==="write" || slug==="denied" ?
+        auth==="owner" && slug==="write" ? <Editor onExpire={onExpire}/> :
+        <p>{auth==="checking" && import.meta.env.VITE_STATIC_PAGES!=="true" ? "Checking sign-in…" : "Owner authorization required."}</p> :
+        post ? <><Byline post={post}/><Body text={post.text}/></> : <p>Post unavailable.</p>}</> :
       <>
         <span className="kicker">Field notes / Blog</span>
         <h1>Notes <em>& experiments.</em></h1>
-        {posts.map(p=><article key={p.id}><small>{p.id.slice(0,10)}</small>
-          <h2><a href={"#blog/"+p.id}>{p.text.split("\n")[0].slice(2)}</a></h2></article>)}
-        <article><span className="kicker">Interactive demo / Mathematics</span>
-          <h2><a href="#blog/demo">How heat smooths a wave ↗</a></h2>
-          <p>Explore the heat equation with an adjustable temperature profile.</p>
-        </article>
-        <div className="kicker">{controls}</div>
+        {entries.map(p=><article key={p.id}>
+          <Byline post={p}/>
+          <h2><a href={"#blog/"+p.id}>{p.text.split("\n")[0].slice(2)}</a></h2>
+          {p.id==="demo" && <p>Explore the heat equation with an adjustable temperature profile.</p>}
+        </article>)}
       </>}
   </section>;
 }

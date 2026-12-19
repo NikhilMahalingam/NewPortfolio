@@ -99,12 +99,19 @@ export function createApp(env) {
     if (request.method==="GET" && action==="session") return send(200,{owner:allowed});
     if (!allowed) return send(401,{});
     if (request.method!=="POST" || action!=="posts") return send(404,{});
-    const {text} = request.body ?? {};
+    const {text,date="",author="",coauthors=[]} = request.body ?? {};
+    const validDate = typeof date==="string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
+    if (date!=="" && !validDate) return send(400,{});
+    if (typeof author!=="string" || author.length>100 || !Array.isArray(coauthors)
+        || coauthors.some(name=>typeof name!=="string") || coauthors.join(",").length>500)
+      return send(400,{});
     if (typeof text!=="string" || !/^# \S/.test(text) || text.length>60000) return send(400,{});
     // Identical retries on the same day resolve to the same create-only path.
     const digest = await crypto.subtle.digest("SHA-256",encoder.encode(text));
     const id = new Date().toISOString().slice(0,10)+"-"+base64url.encode(new Uint8Array(digest)).slice(0,16);
-    const content = JSON.stringify({id,text},null,2)+"\n";
+    const content = JSON.stringify({id,text,date:date || id.slice(0,10),author:author.trim(),
+      coauthors:coauthors.map(name=>name.trim()).filter(Boolean)},null,2)+"\n";
     const result = await github(repo+"/contents/src/posts/"+id+".json",token,{
       method:"PUT",body:JSON.stringify({branch:"main",message:"Publish blog post "+id,
         content:Buffer.from(content).toString("base64")}),
