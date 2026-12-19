@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -6,7 +6,14 @@ import "katex/dist/katex.min.css";
 
 const posts = Object.values(import.meta.glob("./posts/*.json", { eager:true, import:"default" }))
   .sort((a,b) => b.id.localeCompare(a.id));
-const workflow = "https://github.com/NikhilMahalingam/NewPortfolio/actions/workflows/deploy.yml";
+const api = "/api/blog?action=";
+function request(action, data) {
+  return fetch(api + action, {
+    credentials:"include", cache:"no-store", redirect:"error",
+    signal:AbortSignal.timeout(15000),
+    ...(data && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)}),
+  });
+}
 const sample = String.raw`# How heat smooths a wave
 
 The heat equation describes how a temperature profile changes over time. In one dimension, with diffusivity $1$, it takes the form
@@ -56,7 +63,9 @@ function Body({text}) {
     components={{p:Paragraph}}>{text}</Markdown>;
 }
 
-function Editor() {
+function Editor({onExpire}) {
+  const [busy,setBusy] = useState(false);
+  const [published,setPublished] = useState("");
   const [draft,setDraft] = useState(() => localStorage.getItem("nm-draft") ?? sample);
   const [message,setMessage] = useState("");
   const input = useRef(null);
@@ -73,35 +82,89 @@ function Editor() {
     setMessage("");
     localStorage.setItem("nm-draft",value);
   }
-  async function copy() {
+  async function publish() {
+    if (busy || !window.confirm("Publish this post publicly on nikhilmahalingam.com?")) return;
+    setBusy(true);
+    setMessage("");
     try {
-      await navigator.clipboard.writeText(JSON.stringify(draft));
-      setMessage("Copied. Open GitHub, select Run workflow on main and paste into Post.");
+      const response = await request("posts",{text:draft});
+      if (response.status===401) return onExpire();
+      if (response.status===409) return setMessage("Check GitHub for an existing post or a conflicting change.");
+      if (response.status!==201) throw new Error();
+      const {id} = await response.json();
+      setPublished(id);
+      localStorage.removeItem("nm-draft");
     } catch {
-      setMessage("Clipboard unavailable. Copy the text below manually.");
-    }
+      setMessage("Publication could not be confirmed. Check the repository before retrying. Your draft is still here.");
+    } finally { setBusy(false); }
   }
+  if (published) return <article role="status">
+    <h2>Post saved to GitHub.</h2>
+    <p>Pages is rebuilding. Once it finishes, reload to see your post.</p>
+    <code>https://nikhilmahalingam.com/#blog/{published}</code>
+  </article>;
   return <>
     <div className="studio-grid"><div>
     <h2>Draft a post</h2>
     <p>Saved in this browser. Start with # Title. Use $…$ for inline math and $$ on separate lines for equations. Only Nikhil can publish through GitHub.</p>
-    <button onClick={()=>insert("heat")}>+ Heat decay</button>{" "}
-    <button onClick={()=>insert("wave")}>+ Wave</button>
-    <textarea ref={input} aria-label="Markdown draft" rows="14" value={draft} onChange={e=>update(e.target.value)}/>
-    <button disabled={!/^# \S/.test(draft) || JSON.stringify(draft).length>60000} onClick={copy}>Copy post</button>{" "}
-    <a href={workflow} target="_blank" rel="noreferrer">Open GitHub ↗</a>
-    <p role="status">{message}</p>
-    {message.startsWith("Clipboard") && <textarea readOnly value={JSON.stringify(draft)} />}
+    <button disabled={busy} onClick={()=>insert("heat")}>+ Heat decay</button>{" "}
+    <button disabled={busy} onClick={()=>insert("wave")}>+ Wave</button>
+    <textarea disabled={busy} ref={input} aria-label="Markdown draft" rows="14" value={draft} onChange={e=>update(e.target.value)}/>
+    <button disabled={busy || !/^# \S/.test(draft) || draft.length>60000} onClick={publish}>
+      {busy ? "Publishing…" : "Publish post ↗"}
+    </button>
+    <p role="status">{draft.length>60000 ? "Limit 60,000 characters." : message}</p>
     </div><article><span className="kicker">Live preview</span><Body text={draft}/></article></div>
   </>;
 }
 
 export default function Blog({route}) {
   const slug = route.split("/")[1];
+  const [auth,setAuth] = useState("checking");
+  useEffect(() => {
+    if (import.meta.env.VITE_STATIC_PAGES==="true") return;
+    let active = true;
+    let latest = 0;
+    async function check() {
+      const version = ++latest;
+      let next = "offline";
+      try {
+        const res = await request("session");
+        if (res.ok) next = (await res.json()).owner===true ? "owner" : "guest";
+      } catch { /* Leave the public blog readable during an outage. */ }
+      if (active && latest===version) setAuth(next);
+    }
+    check();
+    const timer = setInterval(check,60000);
+    window.addEventListener("focus",check);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus",check);
+    };
+  },[slug]);
+  async function logout() {
+    setAuth("checking");
+    try {
+      if (!(await request("logout",{})).ok) throw new Error();
+      setAuth("guest");
+      location.hash = "blog";
+    } catch { setAuth("logout-error"); }
+  }
+  const owner = auth==="owner";
+  const controls = import.meta.env.VITE_STATIC_PAGES==="true" ? null : owner || auth==="logout-error" ? <>
+    {owner && !slug && <a href="#blog/write">Draft studio ↗</a>}{" "}
+    {auth==="logout-error" && "Could not confirm logout. "}
+    <button onClick={logout}>Sign out</button>
+  </> : auth==="guest" ? <a href={api+"login"}>Sign in with GitHub ↗</a> :
+    <span>{auth==="checking" ? "Checking sign-in…" : "Sign-in unavailable"}</span>;
   const post = posts.find(p=>p.id===slug);
   return <section className={slug==="write" ? "reading studio" : "reading"}>
     {slug ? <><a className="kicker" href="#blog">← Blog</a>
-      {slug==="write" ? <Editor/> : slug==="demo" ? <><p className="kicker">Interactive demo</p><Body text={sample}/></> :
+      {slug==="write" || slug==="denied" ? controls===null ? <p>Post unavailable.</p> : <>
+        <p>{slug==="denied" && "Owner authorization required. "}{controls}</p>
+        {slug==="write" && owner && <Editor onExpire={()=>setAuth("guest")} />}
+      </> : slug==="demo" ? <><p className="kicker">Interactive demo</p><Body text={sample}/></> :
         post ? <Body text={post.text}/> : <p>Post unavailable.</p>}</> :
       <>
         <span className="kicker">Field notes / Blog</span>
@@ -112,7 +175,7 @@ export default function Blog({route}) {
           <h2><a href="#blog/demo">How heat smooths a wave ↗</a></h2>
           <p>Explore the heat equation with an adjustable temperature profile.</p>
         </article>
-        <a className="kicker" href="#blog/write">Draft studio ↗</a>
+        <div className="kicker">{controls}</div>
       </>}
   </section>;
 }
