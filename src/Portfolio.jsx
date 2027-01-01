@@ -172,12 +172,11 @@ function Avatar() {
     };
     import("./avatar").then(({mountAvatar})=>{
       if (disposed) return;
-      cleanup=mountAvatar(canvas.current,button.current,fail);
-      setStatus("ready");
+      cleanup=mountAvatar(canvas.current,button.current,fail,()=>setStatus("ready"));
     }).catch(fail);
     return ()=>{ disposed=true; cleanup?.(); };
   },[]);
-  return <div className="avatar-frame">
+  return <div className="avatar-frame" data-status={status}>
     {status!=="ready" && <img src="/portrait-sketch.webp" alt="Portrait of Nikhil Mahalingam" />}
     <button ref={button} disabled={status!=="ready"} aria-pressed="false"
       aria-label="Toggle full thermal scan of Nikhil’s 3D portrait">

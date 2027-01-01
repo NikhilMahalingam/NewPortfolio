@@ -42,7 +42,13 @@ a { color:inherit; }
 .portrait-stage { position:relative; justify-self:end; width:min(100%,650px); }
 .avatar-frame { position:relative; aspect-ratio:4/5 }
 .avatar-frame::before { content:""; position:absolute; bottom:7%; left:21%; width:58%; height:6%; background:radial-gradient(ellipse,#231a1740,transparent 70%) }
+.avatar-frame button:disabled { opacity:0 }
 .avatar-frame img { object-fit:contain; mix-blend-mode:multiply }
+.avatar-frame[data-status=loading] img {
+  width:132%; height:auto; left:-16%; top:1%;
+  clip-path:polygon(22% 7%,78% 7%,78% 49%,67% 50%,64% 54%,60% 58%,53% 61%,46% 61%,40% 58%,34% 53%,33% 49%,22% 49%);
+}
+.avatar-frame[data-status=fallback]::before { display:none }
 @media(prefers-reduced-motion:no-preference){
   .avatar-frame canvas { animation:floatHead 5s ease-in-out infinite }
   .avatar-frame:hover canvas { animation-play-state:paused }
