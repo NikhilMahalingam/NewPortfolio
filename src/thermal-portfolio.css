@@ -40,16 +40,12 @@ a { color:inherit; }
 .text-link { font:500 12px "DM Mono"; text-transform:uppercase; text-underline-offset:6px; }
 
 .portrait-stage { position:relative; justify-self:end; width:min(100%,650px); }
-.portrait-frame { position:relative; overflow:hidden; transform:rotate(1.2deg); border:1px solid var(--ink); box-shadow:18px 18px 0 var(--ink); background:#fff; --heat-x:50%; --heat-y:50%; --heat-size:150px; isolation:isolate; }
-.portrait-frame img { display:block; width:100%; aspect-ratio:4/5; object-fit:cover; object-position:center top; filter:grayscale(1) contrast(1.1); }
-.portrait-frame::after { content:""; position:absolute; inset:0; z-index:6; background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(255,255,255,.10) 3px,transparent 4px),repeating-linear-gradient(90deg,rgba(0,0,0,.025) 0 1px,transparent 1px 4px); mix-blend-mode:overlay; pointer-events:none; }
-.portrait-thermal,.portrait-thermal-contours,.portrait-thermal-noise,.portrait-thermal-rim { position:absolute; inset:0; pointer-events:none; clip-path:circle(0 at var(--heat-x) var(--heat-y)); transition:opacity .15s ease; }
-.portrait-thermal { z-index:2; background:url('/portrait-thermal-aligned.webp') center center/100% 100% no-repeat; filter:saturate(1.35) contrast(1.14) brightness(.94); }
-.portrait-thermal-contours { z-index:3; background:repeating-radial-gradient(circle at var(--heat-x) var(--heat-y),transparent 0 14px,rgba(255,255,255,.34) 15px,transparent 17px 27px,rgba(0,2,60,.36) 28px,transparent 30px 41px); mix-blend-mode:overlay; opacity:.75; }
-.portrait-thermal-noise { z-index:4; opacity:.28; mix-blend-mode:soft-light; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.portrait-thermal-rim { z-index:5; background:radial-gradient(circle var(--heat-size) at var(--heat-x) var(--heat-y),transparent 0 56%,rgba(255,245,0,.75) 60%,rgba(255,40,0,.85) 64%,rgba(255,0,150,.78) 70%,rgba(30,35,255,.75) 78%,rgba(0,5,55,.85) 86%,transparent 91%); mix-blend-mode:screen; opacity:.9; }
-.portrait-frame:hover .portrait-thermal,.portrait-frame:hover .portrait-thermal-contours,.portrait-frame:hover .portrait-thermal-noise,.portrait-frame:hover .portrait-thermal-rim { clip-path:circle(var(--heat-size) at var(--heat-x) var(--heat-y)); }
-
+.avatar-frame { position:relative; aspect-ratio:4/5; border:1px solid; background:radial-gradient(#ccc9bf .8px, transparent 1px) 0 0/16px 16px, #fffef9; box-shadow:12px 12px var(--ink) }
+.avatar-frame img,.avatar-frame button,.avatar-frame canvas { position:absolute; inset:0; width:100%; height:100% }
+.avatar-frame button,.avatar-frame button:hover { border:0; padding:0; cursor:crosshair; background:transparent; touch-action:pan-y }
+.avatar-frame button:focus-visible { outline:3px solid var(--blue) }
+.avatar-frame .portrait-note,.portrait-scribble { pointer-events:none }
+.avatar-frame button[aria-pressed=true] ~ .note-one { background:var(--night); color:white }
 .portrait-note { position:absolute; background:var(--paper); border:1px solid var(--ink); padding:8px 10px; font:500 10px "DM Mono"; text-transform:uppercase; letter-spacing:.08em; }
 .note-one { left:-35px; bottom:14%; transform:rotate(-5deg); }
 .note-two { right:-24px; top:11%; transform:rotate(4deg); }
@@ -161,7 +157,7 @@ a { color:inherit; }
   .hero { min-height:auto; padding-bottom:70px; }
   .hero h1 { font-size:clamp(3.1rem,16vw,5rem); }
   .hero-actions { align-items:flex-start; flex-direction:column; }
-  .portrait-frame { box-shadow:9px 9px 0 var(--ink); }
+  .avatar-frame { box-shadow:9px 9px 0 var(--ink); }
   .note-one { left:-10px; }
   .note-two { right:-8px; }
   .section-heading { align-items:flex-start; flex-direction:column; }

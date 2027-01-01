@@ -1,5 +1,5 @@
 import { api, useBlogAuth } from "./blogAuth";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, useRef, Suspense, useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import "./thermal-portfolio.css";
 
@@ -157,12 +157,36 @@ const lifeMoments = [
   },
 ];
 
-function setHeatPosition(event) {
-  const rect = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty("--heat-x", `${event.clientX - rect.left}px`);
-  event.currentTarget.style.setProperty("--heat-y", `${event.clientY - rect.top}px`);
+function Avatar() {
+  const canvas = useRef(null);
+  const button = useRef(null);
+  const [status,setStatus] = useState("loading");
+  useEffect(()=>{
+    let disposed=false, cleanup;
+    const fail=()=>{
+      if (!disposed) {
+        cleanup?.();
+        cleanup=undefined;
+        setStatus("fallback");
+      }
+    };
+    import("./avatar").then(({mountAvatar})=>{
+      if (disposed) return;
+      cleanup=mountAvatar(canvas.current,button.current,fail);
+      setStatus("ready");
+    }).catch(fail);
+    return ()=>{ disposed=true; cleanup?.(); };
+  },[]);
+  return <div className="avatar-frame">
+    {status!=="ready" && <img src="/portrait-sketch.webp" alt="Portrait of Nikhil Mahalingam" />}
+    <button ref={button} disabled={status!=="ready"} aria-pressed="false"
+      aria-label="Toggle full thermal scan of Nikhil’s 3D portrait">
+      <canvas ref={canvas} aria-hidden="true"/>
+    </button>
+    {status==="ready" && <span className="portrait-note note-one">Tap to scan</span>}
+    <span className="portrait-note note-two">NYC · 2027</span>
+  </div>;
 }
-
 
 function WordReveal({ text }) {
   return text.split(" ").map((word, index) => (
@@ -232,15 +256,7 @@ function Hero() {
       </div>
 
       <motion.div className="portrait-stage" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }}>
-        <div className="portrait-frame thermal-reveal" onPointerMove={setHeatPosition}>
-          <img src="/portrait-sketch.webp" fetchPriority="high" alt="Hand-drawn portrait of Nikhil Mahalingam" />
-          <span className="portrait-thermal" aria-hidden="true" />
-          <span className="portrait-thermal-contours" aria-hidden="true" />
-          <span className="portrait-thermal-noise" aria-hidden="true" />
-          <span className="portrait-thermal-rim" aria-hidden="true" />
-        </div>
-        <div className="portrait-note note-one">hover to reveal heat</div>
-        <div className="portrait-note note-two">NYC · 2027</div>
+        <Avatar />
         <Scribble className="portrait-scribble" />
         <motion.div className="scroll-cue" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.25 }}>
           <span>SCROLL</span><i />
