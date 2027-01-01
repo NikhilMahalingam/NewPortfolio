@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // Coordinates are relative to the center of the head, with +Z facing the camera.
 function sculpt() {
   const parts = [];
-  const skin = 0xbc7955, hair = 0x211c20;
+  const skin = 0xbf805f, hair = 0x17151a;
   function paint(g, hex, temp) {
     const n = g.attributes.position.count;
     const tint = new T.Color(hex).convertLinearToSRGB();
@@ -43,42 +43,55 @@ function sculpt() {
   for(let i=0;i<p.count;i++) {
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
     const cheek=Math.exp(-18*((Math.abs(x)-.48)**2+(y+.26)**2));
-    p.setXYZ(i,x*(1+.1*Math.min(y,0)),y*1.18,z*(.91+.07*cheek));
+    p.setXYZ(i,x*(1+.09*Math.min(y,0)),y*1.28,z*(.91+.07*cheek));
     if(z>0) {
       face.attributes.temp.setX(i,.71+.12*cheek+.07*y);
       face.attributes.tint.setY(i,.48-.09*cheek);
     }
   }
   face.computeVertexNormals();
-  oval(0,-1.12,-.18,.43,.54,.44,skin,.56);
-  oval(0,-2.42,-.25,1.59,1.13,.88,0x202128,.18);
-  oval(0,-1.38,-.17,.58,.12,.57,0x111318,.25);
   for(const s of [-1,1]){
     oval(.964*s,-.18,-.025,.197,.31,.16,skin,.58,-s*.22);
     oval(1.02*s,-.18,.099,.091,.175,.041,0x934e3b,.48,-s*.22);
-    oval(.397*s,-.124,.843,.132,.176,.091,0x261817,.36);
-    oval(.39*s,-.103,.905,.096,.137,.041,0x140f12,.29);
-    oval(.397*s-.032,-.051,.94,.033,.035,.011,0xfff9ee,.98);
-    sweep([[.175*s,.167,.915],[.37*s,.234,.862],[.555*s,.235,.766],[.704*s,.159,.655]],.058,hair,.28);
-    oval(s*.884,.38,.014,.168,.5,.47,hair,.17,s*.13);
+    oval(.416*s,-.093,.83,.196,.128,.069,0xffeee0,.58);
+    oval(.41*s,-.09,.875,.122,.13,.054,0x40251f,.32);
+    oval(.41*s,-.083,.914,.09,.096,.03,0x120f12,.26);
+    oval(.41*s-.034,-.038,.943,.028,.028,.01,0xfff9ee,.98);
+    sweep([[.224*s,-.098,.871],[.34*s,.023,.905],[.489*s,.031,.88],[.632*s,-.073,.79]],.019,hair,.29);
+    sweep([[.155*s,.134,.914],[.35*s,.216,.863],[.546*s,.227,.766],[.703*s,.145,.65]],.063,hair,.28);
+    oval(s*.89,.36,.014,.161,.5,.47,hair,.17,s*.13);
   }
-  oval(0,-.307,.889,.128,.145,.137,0xc57c57,.87);
-  sweep([[-.272,-.557,.763],[-.12,-.602,.78],[.06,-.61,.785],[.205,-.572,.779],[.286,-.51,.779]],.027,0x5a2924,.48);
-  oval(0,.69,-.19,1.074,.844,1.009,hair,.12);
-  // Stagger the curls so the silhouette and fringe stay asymmetric.
-  for(let row=0;row<3;row++){
-    for(let i=-4;i<=4;i++){
-      const x=i*.224+.043*Math.sin(i*8+row);
-      const y=.66+row*.275-.27*x*x+.08*Math.cos(4*i+row);
-      const z=.79-.46*x*x-.16*row;
-      const a=.13*Math.sin(9*i+row);
-      const direction=x<-.15 || i===2 ? 1 : -1;
-      const tilt=.48*Math.sin(i*12.9+row*4.2);
-      const curl = ([u,v,w])=>[x+(u-x)*direction+(v-y)*tilt,y+(v-y)*(1+.28*Math.sin(i*2+row)),w];
-      sweep([[x-.22,y+.12,z-.18],[x-.05,y+.23,z],[x+.14,y+.11,z+.08],
-        [x+.11+a,y-.08,z+.14],[x-.03+a,y-.165,z+.12],[x-.12+a,y-.14,z+.08]].map(curl),
-        .153+.025*Math.cos(i*4+row),i%2?hair:0x292225,.17+.025*row,.94);
+  oval(0,-.335,.866,.133,.149,.115,0xc98360,.87);
+  sweep([[-.28,-.609,.769],[-.116,-.645,.784],[.055,-.646,.789],[.21,-.619,.779],[.283,-.579,.775]],.044,0xac5948,.64);
+  sweep([[-.28,-.609,.784],[-.107,-.628,.825],[.06,-.623,.833],[.19,-.615,.823],[.283,-.579,.785]],.015,0x592a27,.49);
+
+  // Dense rounded crown with swept waves and finer, loose strands at the hairline.
+  oval(0,.699,-.125,1.113,.838,1.05,hair,.12);
+  oval(0,.79,.394,1.056,.62,.53,hair,.16);
+  for(let row=0;row<4;row++){
+    for(let i=-6;i<=6;i++){
+      const seed=17.42*i+52.63*row;
+      const x=i*.151+.045*Math.sin(seed);
+      const y=.631+row*.238-.31*x*x+.084*Math.cos(seed*7);
+      const z=.965-.44*x*x-.045*row*row;
+      const dir=x+.17*Math.sin(seed)<-.19 ? -1 : 1;
+      const width=.14+.068*Math.cos(seed*3);
+      const wave=.111*Math.sin(seed*13);
+      const points=[[x-dir*.24,y+.17,z-.205],[x-dir*.09,y+.177,z-.021],
+        [x+dir*.068,y+.084,z+.046],[x+dir*width,y-.033,z+.055],
+        [x+dir*width*.69+wave,y-.153,z+.03],[x+wave,y-.225,z-.035]];
+      sweep(points,.111+.025*Math.sin(seed*5),i%2?hair:0x1c191d,.16+.025*row,.99);
+      if(row<2){
+        sweep(points.map(([u,v,w],j)=>[u+.04*Math.cos(seed+j),v-.04-j*.011,w+.078]),
+          .021,0x242025,.18,.99);
+      }
     }
+  }
+  // A few longer wisps fall across the brow.
+  for(const x of [-.62,-.18,.08,.21,.71]){
+    const z=.99-.42*x*x;
+    sweep([[x-.19,.74,z],[x-.056,.53,z+.087],[x+.094,.366,z+.05],
+      [x+.115,.263,z],[x+.055,.18+.06*Math.sin(11*x),z-.022]],.037,hair,.21,.99);
   }
   const model=mergeGeometries(parts);
   parts.forEach(g=>g.dispose());
@@ -118,7 +131,7 @@ void main(){
   float shadow=(1.-smoothstep(.16,.55,point.y))*.22+.78;
   vec3 base=color*(.77+.32*light)*vec3(1.05,1.,.99);
   if(heat>.6 && point.y>0.) base*=shadow;
-  base+=.19*gloss+rim*vec3(.15,.16,.2);
+  base+=(heat<.26 ? .088 : .19)*gloss+rim*vec3(.085,.085,.1);
   float dist=length(gl_FragCoord.xy/size-cursor);
   float t=heat+.12*light+.105*N.z-.11*rim;
   t+=.044*sin(9.*point.x+sin(point.y*6.))*cos(8.*point.y)+.02*sin(15.*point.z);
@@ -134,7 +147,7 @@ export function mountAvatar(canvas,button,fail) {
   camera.position.z=6;
   const uniforms={cursor:{value:new T.Vector2(.5,.625)},radius:{value:0},size:{value:1}};
   const model=new T.Mesh(sculpt(),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms}));
-  model.position.y=.19;
+  model.position.y=.015;
   scene.add(model);
   const motion=matchMedia("(prefers-reduced-motion: reduce)");
   let frame=0, yaw=-.13, pitch=.015, inside=false, pinned=false;

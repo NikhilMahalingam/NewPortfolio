@@ -40,7 +40,14 @@ a { color:inherit; }
 .text-link { font:500 12px "DM Mono"; text-transform:uppercase; text-underline-offset:6px; }
 
 .portrait-stage { position:relative; justify-self:end; width:min(100%,650px); }
-.avatar-frame { position:relative; aspect-ratio:4/5; border:1px solid; background:radial-gradient(#ccc9bf .8px, transparent 1px) 0 0/16px 16px, #fffef9; box-shadow:12px 12px var(--ink) }
+.avatar-frame { position:relative; aspect-ratio:4/5 }
+.avatar-frame::before { content:""; position:absolute; bottom:7%; left:21%; width:58%; height:6%; background:radial-gradient(ellipse,#231a1740,transparent 70%) }
+.avatar-frame img { object-fit:contain; mix-blend-mode:multiply }
+@media(prefers-reduced-motion:no-preference){
+  .avatar-frame canvas { animation:floatHead 5s ease-in-out infinite }
+  .avatar-frame:hover canvas { animation-play-state:paused }
+  @keyframes floatHead { 50% { transform:translateY(-2%) } }
+}
 .avatar-frame img,.avatar-frame button,.avatar-frame canvas { position:absolute; inset:0; width:100%; height:100% }
 .avatar-frame button,.avatar-frame button:hover { border:0; padding:0; cursor:crosshair; background:transparent; touch-action:pan-y }
 .avatar-frame button:focus-visible { outline:3px solid var(--blue) }
@@ -157,7 +164,7 @@ a { color:inherit; }
   .hero { min-height:auto; padding-bottom:70px; }
   .hero h1 { font-size:clamp(3.1rem,16vw,5rem); }
   .hero-actions { align-items:flex-start; flex-direction:column; }
-  .avatar-frame { box-shadow:9px 9px 0 var(--ink); }
+
   .note-one { left:-10px; }
   .note-two { right:-8px; }
   .section-heading { align-items:flex-start; flex-direction:column; }

@@ -215,15 +215,6 @@ function ThermalLogo({ src, alt, className = "" }) {
   );
 }
 
-function Scribble({ className = "" }) {
-  return (
-    <svg className={`scribble ${className}`} viewBox="0 0 240 70" aria-hidden="true">
-      <path d="M5 43c28-33 49 25 72-11 20-30 42 24 65-9 24-34 45 22 92-13" />
-      <path d="M8 51c28-32 54 20 78-12 22-29 44 21 68-7 24-28 49 18 79-5" />
-    </svg>
-  );
-}
-
 function AppNav() {
   return (
     <nav className="topbar" aria-label="Primary navigation">
@@ -257,7 +248,7 @@ function Hero() {
 
       <motion.div className="portrait-stage" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }}>
         <Avatar />
-        <Scribble className="portrait-scribble" />
+
         <motion.div className="scroll-cue" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.25 }}>
           <span>SCROLL</span><i />
         </motion.div>
